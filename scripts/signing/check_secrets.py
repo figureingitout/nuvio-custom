@@ -2,8 +2,9 @@
 """Says which Apple key secrets are missing or malformed, never their values."""
 import os
 import re
-import subprocess
 import sys
+
+from private_key import normalize
 
 UUID = r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
 
@@ -11,14 +12,20 @@ UUID = r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
 def kind(value):
     if not value:
         return "missing"
+    if normalize(value):
+        return "a valid private key"
     if "PRIVATE KEY" in value:
-        result = subprocess.run(["openssl", "pkey", "-noout", "-text"], input=value + "\n",
-                                capture_output=True, text=True)
-        return "a valid private key" if "prime256v1" in result.stdout else "a damaged or incomplete private key"
+        return "a damaged or incomplete private key"
     if re.fullmatch(UUID, value):
         return "an Issuer ID"
     if re.fullmatch(r"[A-Z0-9]{10}", value):
         return "a Key ID"
+    if re.match(r"(gh[a-z]_|github_pat_)", value):
+        return "a GitHub token"
+    if re.match(r"https?://", value):
+        return "a web address"
+    if value.endswith(".p8"):
+        return "the key's file name, not its contents"
     return "something else"
 
 

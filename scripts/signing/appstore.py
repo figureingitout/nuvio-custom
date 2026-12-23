@@ -19,6 +19,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from private_key import normalize
+
 API = os.environ.get("ASC_API_URL", "https://api.appstoreconnect.apple.com")
 
 
@@ -163,7 +165,10 @@ def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as folder:
         key_path = pathlib.Path(folder) / "api.p8"
-        key_path.write_text(os.environ["ASC_PRIVATE_KEY"].strip() + "\n")
+        key = normalize(os.environ["ASC_PRIVATE_KEY"])
+        if not key:
+            sys.exit("ASC_PRIVATE_KEY isn't a valid App Store Connect key.")
+        key_path.write_text(key)
         client = Client(os.environ["ASC_KEY_ID"].strip(), os.environ["ASC_ISSUER_ID"].strip(), key_path)
         {"setup": setup, "team": team, "testers": testers}[command](client, *arguments)
 

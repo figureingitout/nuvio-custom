@@ -8,7 +8,7 @@ ipa="$1"; build_number="$2"; team="$3"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 umask 077
-printf '%s\n' "${ASC_PRIVATE_KEY}" > "${work}/api.p8"
+python3 "$(dirname "$0")/private_key.py" "${work}/api.p8"
 
 archive="${work}/Nuvio.xcarchive"
 mkdir -p "${archive}/Products/Applications"
