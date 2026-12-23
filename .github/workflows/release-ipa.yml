@@ -31,6 +31,6 @@ jobs:
           [[ -n "${ipa}" ]] || { echo "No IPA in that run." >&2; exit 1; }
           cp "${ipa}" "Nuvio-${TAG}.ipa"
           commit="$(gh run view "${RUN_ID}" --json headSha --jq .headSha)"
-          gh release create "${TAG}" "Nuvio-${TAG}.ipa" --target "${commit}" \
+          gh release create "${TAG}" "Nuvio-${TAG}.ipa" --target "${GITHUB_SHA}" \
             --title "Nuvio Custom (${TAG})" \
-            --notes "Unsigned iPhone app file built by run ${RUN_ID}. Based on NuvioMobile 1.0.1 (GPL-3.0)."
+            --notes "Unsigned iPhone app file built from commit ${commit} by run ${RUN_ID}. Based on NuvioMobile 1.0.1 (GPL-3.0)."
