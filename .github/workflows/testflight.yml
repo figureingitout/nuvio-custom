@@ -22,7 +22,7 @@ concurrency:
 env:
   ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-  ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+  ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY || secrets.CUSTOM_NUVIO }}
   BUILD_NUMBER: "160.${{ github.run_number }}"
 
 jobs:
@@ -34,10 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Check the Apple key is set up
-        run: |
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
-            [[ -n "${!name}" ]] || { echo "Missing repository secret: ${name}" >&2; exit 1; }
-          done
+        env:
+          SAVED_AS_VARIABLE: ${{ vars.CUSTOM_NUVIO != '' }}
+        run: python3 scripts/signing/check_secrets.py
       - name: Register the bundle IDs
         run: python3 scripts/signing/appstore.py setup
       - name: Find the app entry and team
