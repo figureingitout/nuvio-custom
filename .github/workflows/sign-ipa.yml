@@ -1,0 +1,64 @@
+name: Sign IPA for my iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release whose app file to sign, such as custom-1.0.1-1
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sign-ipa
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+      IPHONE_UDID: ${{ secrets.IPHONE_UDID }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check the Apple key is set up
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            [[ -n "${!name}" ]] || { echo "Missing repository secret: ${name}" >&2; exit 1; }
+          done
+
+      - name: Get the app file and any saved signing certificate
+        run: |
+          gh release download "${TAG}" --pattern "Nuvio-${TAG}.ipa" --dir "${RUNNER_TEMP}"
+          mkdir -m 700 "${RUNNER_TEMP}/signing"
+          if gh release download signing-state --pattern state.enc --dir "${RUNNER_TEMP}" 2>/dev/null; then
+            /usr/bin/openssl enc -d -aes-256-cbc -pbkdf2 -pass env:ASC_PRIVATE_KEY -in "${RUNNER_TEMP}/state.enc" \
+              | tar -xf - -C "${RUNNER_TEMP}/signing" || echo "Saved certificate can't be read; a new one is needed."
+          fi
+
+      - name: Prepare the certificate and profiles
+        run: |
+          python3 scripts/signing/prepare.py "${RUNNER_TEMP}/signing" \
+            com.figureingitout.nuviocustom app.mobileprovision \
+            com.figureingitout.nuviocustom.DownloadsWidgetExtension widget.mobileprovision
+
+      - name: Save the certificate for next time, encrypted
+        run: |
+          tar -cf - -C "${RUNNER_TEMP}/signing" dev.key dev.cer certificate-id \
+            | /usr/bin/openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:ASC_PRIVATE_KEY -out "${RUNNER_TEMP}/state.enc"
+          gh release view signing-state >/dev/null 2>&1 \
+            || gh release create signing-state --prerelease --title "Signing state" --notes "Encrypted. Used by the signing workflow."
+          gh release upload signing-state "${RUNNER_TEMP}/state.enc" --clobber
+
+      - name: Sign
+        run: scripts/signing/sign.sh "${RUNNER_TEMP}/Nuvio-${TAG}.ipa" "${RUNNER_TEMP}/signing" "${RUNNER_TEMP}/Nuvio-${TAG}-signed.ipa"
+
+      - name: Add the signed app file to the release
+        run: gh release upload "${TAG}" "${RUNNER_TEMP}/Nuvio-${TAG}-signed.ipa" --clobber
