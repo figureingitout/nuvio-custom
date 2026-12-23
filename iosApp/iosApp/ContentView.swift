@@ -324,7 +324,15 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
     case home = "Home"
     case search = "Search"
     case library = "Library"
+    case youtube = "YouTube"
     case settings = "Settings"
+
+    /// The YouTube tab needs the native tab bar, which only iPhones use.
+    static var available: [NuvioAppTab] {
+        UIDevice.current.userInterfaceIdiom == .phone
+            ? allCases
+            : allCases.filter { $0 != .youtube }
+    }
 
     var fallbackTitle: String {
         String(localized: String.LocalizationValue(rawValue))
@@ -335,6 +343,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case "home": return .home
         case "search": return .search
         case "library": return .library
+        case "youtube": return .youtube
         case "settings", "profile": return .settings
         default: return nil
         }
@@ -345,6 +354,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
         case .library: return "NuvioTabLibrary"
+        case .youtube: return "NuvioTabYouTube"
         case .settings: return "NuvioTabProfile"
         }
     }
@@ -354,6 +364,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "rectangle.stack.fill"
+        case .youtube: return "play.rectangle.fill"
         case .settings: return "person.crop.circle.fill"
         }
     }
@@ -641,6 +652,7 @@ final class AppNavigationCoordinator: ObservableObject {
     let homeCoordinator = TabNavigationCoordinator()
     let searchCoordinator = TabNavigationCoordinator()
     let libraryCoordinator = TabNavigationCoordinator()
+    let youtubeCoordinator = TabNavigationCoordinator()
     let settingsCoordinator = TabNavigationCoordinator()
     let appGateController = AppGateController()
     let profileSwitcherController = NativeProfileSwitcherController()
@@ -654,7 +666,7 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     private var allCoordinators: [TabNavigationCoordinator] {
-        [homeCoordinator, searchCoordinator, libraryCoordinator, settingsCoordinator]
+        [homeCoordinator, searchCoordinator, libraryCoordinator, youtubeCoordinator, settingsCoordinator]
     }
 
     func coordinator(for tab: NuvioAppTab) -> TabNavigationCoordinator {
@@ -662,6 +674,7 @@ final class AppNavigationCoordinator: ObservableObject {
         case .home: return homeCoordinator
         case .search: return searchCoordinator
         case .library: return libraryCoordinator
+        case .youtube: return youtubeCoordinator
         case .settings: return settingsCoordinator
         }
     }
@@ -895,14 +908,20 @@ struct TabContentView: View {
                 set: { coordinator.setPath($0) }
             )
         ) {
-            NativeNavComposeView(
-                tab: tab,
-                usesNativeTabBar: usesNativeTabBar,
-                usesTabletFloatingTabBar: usesTabletFloatingTabBar,
-                coordinator: coordinator,
-                appCoordinator: appCoordinator
-            )
-            .ignoresSafeArea(.all)
+            Group {
+                if tab == .youtube {
+                    YouTubeTabView(isSelected: appCoordinator.selectedTab == .youtube)
+                } else {
+                    NativeNavComposeView(
+                        tab: tab,
+                        usesNativeTabBar: usesNativeTabBar,
+                        usesTabletFloatingTabBar: usesTabletFloatingTabBar,
+                        coordinator: coordinator,
+                        appCoordinator: appCoordinator
+                    )
+                    .ignoresSafeArea(.all)
+                }
+            }
             .navigationTitle(appCoordinator.title(for: tab))
             .navigationBarHidden(true)
             .navigationDestination(for: RouteWrapper.self) { wrapper in
@@ -1315,13 +1334,7 @@ struct NativeNavContentView: View {
     @StateObject private var iconStore = NativeTabIconStore()
 
     private var usesNativeTabBar: Bool {
-        guard UIDevice.current.userInterfaceIdiom == .phone else {
-            return false
-        }
-        if #available(iOS 26.0, *) {
-            return true
-        }
-        return false
+        UIDevice.current.userInterfaceIdiom == .phone
     }
 
     private var usesTabletFloatingTabBar: Bool {
@@ -1337,6 +1350,10 @@ struct NativeNavContentView: View {
                     return
                 }
                 if newTab == appCoordinator.selectedTab {
+                    if newTab == .youtube {
+                        YouTubeBrowser.shared.handleReselect()
+                        return
+                    }
                     NativeTabBridgeKt.nativeTabSelect(tabName: newTab.rawValue)
                     return
                 }
@@ -1349,7 +1366,7 @@ struct NativeNavContentView: View {
 
     private var legacyTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(NuvioAppTab.available, id: \.self) { tab in
                 TabContentView(
                     tab: tab,
                     usesNativeTabBar: usesNativeTabBar,
@@ -1382,7 +1399,7 @@ struct NativeNavContentView: View {
     @available(iOS 26.0, *)
     private var nativeTabs: some View {
         TabView(selection: tabSelection) {
-            ForEach(NuvioAppTab.allCases, id: \.self) { tab in
+            ForEach(NuvioAppTab.available, id: \.self) { tab in
                 if tab == .settings {
                     Tab(value: tab) {
                         TabContentView(

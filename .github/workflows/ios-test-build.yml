@@ -83,6 +83,13 @@ jobs:
           trap 'kill "${monitor_pid}" 2>/dev/null || true' EXIT
           ./scripts/build-ios-ipa.sh
 
+      - name: Check the YouTube ad blocker is packaged
+        run: |
+          ipa_path="$(find build/ios-ipa -maxdepth 1 -type f -name '*.ipa' -print -quit)"
+          for file in youtube-adblock.js youtube-content-rules.json; do
+            unzip -l "${ipa_path}" | grep -q "Payload/Nuvio.app/${file}$" || { echo "Missing ${file}" >&2; exit 1; }
+          done
+
       - name: Summarize IPA
         run: |
           configuration_slug="$(printf '%s' "${IOS_CONFIGURATION}" | tr '[:upper:]' '[:lower:]')"
