@@ -134,6 +134,12 @@ def testers(client, build_number):
         state = builds[0]["attributes"]["processingState"] if builds else "PROCESSING"
         if state == "VALID":
             break
+        # A build that fails Apple's checks never shows up in the list of builds.
+        for upload in client.call("GET", f"/v1/apps/{app['id']}/buildUploads?limit=20")["data"]:
+            a = upload["attributes"]
+            if a["cfBundleVersion"] == build_number and a["state"]["state"] == "FAILED":
+                reasons = "\n".join(e["description"] for e in a["state"]["errors"])
+                sys.exit(f"Apple rejected build {build_number}:\n{reasons}")
         if state != "PROCESSING":
             sys.exit(f"Apple rejected build {build_number} ({state}). Check the email from App Store Connect.")
         time.sleep(wait)

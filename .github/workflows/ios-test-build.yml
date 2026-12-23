@@ -125,3 +125,14 @@ jobs:
           path: build/ios-ipa/*.ipa
           if-no-files-found: error
           retention-days: 7
+
+      - name: Check for private Apple encryption functions
+        run: |
+          ipa_path="$(find build/ios-ipa -maxdepth 1 -type f -name '*.ipa' -print -quit)"
+          unzip -qo "${ipa_path}" 'Payload/Nuvio.app/Nuvio' -d "${RUNNER_TEMP}/symbols"
+          nm -u "${RUNNER_TEMP}/symbols/Payload/Nuvio.app/Nuvio" > "${RUNNER_TEMP}/symbols.txt"
+          grep -q '_CCCrypt$' "${RUNNER_TEMP}/symbols.txt" || { echo "Could not list the app's functions" >&2; exit 1; }
+          if grep 'CCCryptorGCM' "${RUNNER_TEMP}/symbols.txt"; then
+            echo "Apple rejects apps that use these functions." >&2
+            exit 1
+          fi
