@@ -4,6 +4,7 @@
   appstore.py setup               registers the app's bundle IDs
   appstore.py team                prints the Apple team ID
   appstore.py testers <build>     waits for a build, then gives it to the account owner
+  appstore.py status              prints what Apple says about each upload
 
 Never revokes or creates certificates; Xcode signs with Apple's managed one.
 """
@@ -160,6 +161,17 @@ def testers(client, build_number):
     print(f"Build {build_number} is available to the account owner in TestFlight.")
 
 
+def status(client):
+    app = find_app(client)
+    for build in client.list("builds", app=app["id"]):
+        a = build["attributes"]
+        detail = client.call("GET", f"/v1/builds/{build['id']}/buildBetaDetail")["data"]["attributes"]
+        print("Build", a["version"], a["processingState"], a["uploadedDate"],
+              "encryption answer:", a["usesNonExemptEncryption"], "testing:", detail["internalBuildState"])
+    for upload in client.call("GET", f"/v1/apps/{app['id']}/buildUploads?limit=20")["data"]:
+        print("Upload", json.dumps(upload["attributes"]))
+
+
 def main():
     command, *arguments = sys.argv[1:]
     os.umask(0o077)
@@ -170,7 +182,7 @@ def main():
             sys.exit("ASC_PRIVATE_KEY isn't a valid App Store Connect key.")
         key_path.write_text(key)
         client = Client(os.environ["ASC_KEY_ID"].strip(), os.environ["ASC_ISSUER_ID"].strip(), key_path)
-        {"setup": setup, "team": team, "testers": testers}[command](client, *arguments)
+        {"setup": setup, "team": team, "testers": testers, "status": status}[command](client, *arguments)
 
 
 if __name__ == "__main__":

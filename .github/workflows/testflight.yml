@@ -7,7 +7,7 @@ on:
         description: Register the app's IDs once, then upload builds
         required: true
         type: choice
-        options: [setup, upload]
+        options: [setup, upload, status]
       tag:
         description: Release whose app file to upload, such as custom-1.0.1-1
         required: false
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-${{ inputs.step }}
   cancel-in-progress: false
 
 env:
@@ -26,7 +26,17 @@ env:
   BUILD_NUMBER: "160.${{ github.run_number }}"
 
 jobs:
+  status:
+    if: inputs.step == 'status'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Ask Apple about each upload
+        run: python3 scripts/signing/appstore.py status
+
   check:
+    if: inputs.step != 'status'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
