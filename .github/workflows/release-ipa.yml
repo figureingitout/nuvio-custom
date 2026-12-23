@@ -1,0 +1,36 @@
+name: Release IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run of "Build Test IPA" whose app file to release
+        required: true
+      tag:
+        description: Release tag, such as custom-1.0.1-1
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Publish the app file as a release
+        run: |
+          gh run download "${RUN_ID}" --dir files
+          ipa="$(find files -type f -name '*.ipa' -print -quit)"
+          [[ -n "${ipa}" ]] || { echo "No IPA in that run." >&2; exit 1; }
+          cp "${ipa}" "Nuvio-${TAG}.ipa"
+          commit="$(gh run view "${RUN_ID}" --json headSha --jq .headSha)"
+          gh release create "${TAG}" "Nuvio-${TAG}.ipa" --target "${commit}" \
+            --title "Nuvio Custom (${TAG})" \
+            --notes "Unsigned iPhone app file built by run ${RUN_ID}. Based on NuvioMobile 1.0.1 (GPL-3.0)."
