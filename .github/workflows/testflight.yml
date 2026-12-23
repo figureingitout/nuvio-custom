@@ -1,0 +1,74 @@
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: Register the app's IDs once, then upload builds
+        required: true
+        type: choice
+        options: [setup, upload]
+      tag:
+        description: Release whose app file to upload, such as custom-1.0.1-1
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+env:
+  ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+  ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+  ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+  BUILD_NUMBER: "160.${{ github.run_number }}"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      team: ${{ steps.team.outputs.team }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check the Apple key is set up
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            [[ -n "${!name}" ]] || { echo "Missing repository secret: ${name}" >&2; exit 1; }
+          done
+      - name: Register the bundle IDs
+        run: python3 scripts/signing/appstore.py setup
+      - name: Find the app entry and team
+        id: team
+        if: inputs.step == 'upload'
+        run: |
+          team="$(python3 scripts/signing/appstore.py team)"
+          echo "team=${team}" >> "${GITHUB_OUTPUT}"
+
+  upload:
+    needs: check
+    if: inputs.step == 'upload'
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      TEAM: ${{ needs.check.outputs.team }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Sign and upload
+        run: |
+          gh release download "${TAG}" --pattern "Nuvio-${TAG}.ipa" --dir "${RUNNER_TEMP}"
+          scripts/signing/upload.sh "${RUNNER_TEMP}/Nuvio-${TAG}.ipa" "${BUILD_NUMBER}" "${TEAM}"
+
+  testers:
+    needs: upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Wait for Apple, then add the account owner as tester
+        run: python3 scripts/signing/appstore.py testers "${BUILD_NUMBER}"
