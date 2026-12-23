@@ -19,6 +19,24 @@ app="${archive}/Products/Applications/Nuvio.app"
 for plist in "${app}/Info.plist" "${app}/PlugIns/DownloadsWidgetExtension.appex/Info.plist"; do
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${build_number}" "${plist}"
 done
+# The video libraries are linked into the app itself. The build also embeds an
+# empty copy of each one, which Xcode leaves unsigned here and Apple then
+# rejects. Leave those out, after checking that they are empty and unused.
+otool -L "${app}/Nuvio" "${app}/PlugIns/DownloadsWidgetExtension.appex/DownloadsWidgetExtension" > "${work}/links"
+for framework in "${app}/Frameworks/"*.framework; do
+    [[ -d "${framework}" ]] || continue
+    name="$(basename "${framework}" .framework)"
+    size="$(stat -f %z "${framework}/${name}")"
+    files="$(find "${framework}" -type f | wc -l | tr -d ' ')"
+    if grep -qF "/${name}.framework/" "${work}/links" || (( size > 65536 || files != 2 )); then
+        echo "${name}.framework is in use or not empty, so it can't be left out." >&2
+        exit 1
+    fi
+    rm -r "${framework}"
+    echo "Left out empty ${name}.framework"
+done
+rmdir "${app}/Frameworks" 2>/dev/null || true
+
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${app}/Info.plist")"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${app}/Info.plist")"
 
