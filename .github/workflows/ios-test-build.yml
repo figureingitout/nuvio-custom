@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-test-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: ios-custom-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
