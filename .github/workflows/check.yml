@@ -2,6 +2,11 @@ name: Check
 
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Only run these test classes, separated by spaces
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -20,15 +25,22 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      # Robolectric needs Java 21 to simulate Android 16.
       - run: touch local.properties
-      - run: >-
-          ./gradlew :composeApp:testAndroidHostTest --console=plain
-          "-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
+      - name: Run tests
+        env:
+          TESTS: ${{ inputs.tests }}
+        run: |
+          filters=()
+          for test in ${TESTS}; do filters+=(--tests "${test}"); done
+          ./gradlew :composeApp:testAndroidHostTest "${filters[@]}" --console=plain \
+            "-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g"
 
   swift:
     name: Swift type check
+    if: inputs.tests == ''
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
