@@ -12,6 +12,7 @@ import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.readableTranscodeReason
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -62,6 +63,36 @@ class MediaBrowserPlaybackTest {
         assertEquals("ps1", playback.playSessionId)
         assertEquals("https://media.example.com/jellyfin/Videos/item1/ms1/Subtitles/3/0/Stream.srt?api_key=secret", playback.subtitles.single().url)
         assertEquals("eng", playback.subtitles.single().language)
+    }
+
+    private fun downloadServer(canDownload: Boolean = true) = TestHttp { request ->
+        when {
+            request.url.encodedPath.endsWith("/PlaybackInfo") ->
+                """{"MediaSources": [{"Id": "ms1", "SupportsDirectPlay": true,
+                   "MediaStreams": [{"Type": "Subtitle", "Language": "eng", "DeliveryMethod": "External",
+                                     "DeliveryUrl": "/Videos/item1/ms1/Subtitles/3/0/Stream.srt"}]}]}"""
+            else -> """{"Id": "item1", "CanDownload": $canDownload}"""
+        }
+    }
+
+    @Test
+    fun downloadsTheChosenVersionWithTheTokenInAHeader() = runTest {
+        val source = JellyfinProvider(downloadServer().client).downloadSource(session, request.target)
+        assertEquals("https://media.example.com/jellyfin/Items/ms1/Download", source.url)
+        assertTrue("Token=\"secret\"" in source.headers.getValue("Authorization"))
+        assertEquals("https://media.example.com/jellyfin/Videos/item1/ms1/Subtitles/3/0/Stream.srt?api_key=secret", source.subtitles.single().url)
+
+        val embySource = EmbyProvider(downloadServer().client).downloadSource(embySession, request.target)
+        assertEquals("https://media.example.com/emby/Items/item1/Download?mediaSourceId=ms1", embySource.url)
+        assertTrue("Token=\"secret\"" in embySource.headers.getValue("X-Emby-Authorization"))
+    }
+
+    @Test
+    fun refusesDownloadsTheUserIsNotAllowed() = runTest {
+        val denied = assertFailsWith<ServerException> {
+            JellyfinProvider(downloadServer(canDownload = false).client).downloadSource(session, request.target)
+        }
+        assertEquals(ServerFailure.FORBIDDEN, denied.failure)
     }
 
     @Test

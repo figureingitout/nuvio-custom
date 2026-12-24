@@ -69,6 +69,7 @@ internal data class BaseItem(
     @SerialName("IndexNumberEnd") val indexNumberEnd: Int? = null,
     @SerialName("ParentIndexNumber") val parentIndexNumber: Int? = null,
     @SerialName("LocationType") val locationType: String? = null,
+    @SerialName("CanDownload") val canDownload: Boolean? = null,
     @SerialName("UserData") val userData: UserItemData? = null,
     @SerialName("MediaSources") val mediaSources: List<MediaSource> = emptyList(),
 ) {

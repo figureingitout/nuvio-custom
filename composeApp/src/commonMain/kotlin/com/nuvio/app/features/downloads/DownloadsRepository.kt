@@ -162,6 +162,7 @@ object DownloadsRepository {
             episodeTitle = episodeTitle,
             fallbackTitle = stream.streamLabel,
             sourceUrl = sourceUrl,
+            serverFileName = stream.behaviorHints.filename.takeIf { stream.serverTarget != null },
             downloadId = downloadId,
         )
 
@@ -525,6 +526,7 @@ private fun buildFileName(
     episodeTitle: String?,
     fallbackTitle: String,
     sourceUrl: String,
+    serverFileName: String?,
     downloadId: String,
 ): String {
     val baseTitle = if (seasonNumber != null && episodeNumber != null) {
@@ -543,7 +545,7 @@ private fun buildFileName(
         title.ifBlank { fallbackTitle }
     }
 
-    val extension = sourceUrl.fileExtensionFromUrl()
+    val extension = downloadFileExtension(sourceUrl, serverFileName)
     return buildString {
         append(baseTitle.sanitizeFileName().ifBlank { "download" }.take(92))
         append('_')
@@ -556,18 +558,17 @@ private fun buildFileName(
 private fun String.sanitizeFileName(): String =
     trim().replace(Regex("[^A-Za-z0-9._ -]"), "_")
 
-private fun String.fileExtensionFromUrl(): String {
-    val withoutQuery = substringBefore('?').substringBefore('#')
-    val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
+/** A media server's download address doesn't end in the file's name, so [serverFileName] comes first. */
+internal fun downloadFileExtension(sourceUrl: String, serverFileName: String?): String =
+    serverFileName?.fileExtension()
+        ?: sourceUrl.substringBefore('?').substringBefore('#').fileExtension()
+        ?: "mp4"
+
+private fun String.fileExtension(): String? =
+    substringAfterLast('.', missingDelimiterValue = "")
         .lowercase()
         .trim()
-
-    return if (suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() }) {
-        suffix
-    } else {
-        "mp4"
-    }
-}
+        .takeIf { suffix -> suffix.length in 2..5 && suffix.all { it.isLetterOrDigit() } }
 
 private fun String.isSupportedDownloadUrl(): Boolean {
     val normalized = trim().lowercase()

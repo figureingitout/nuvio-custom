@@ -1,6 +1,7 @@
 package com.nuvio.app.features.servers.jellyfin
 
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerTitleQuery
 import com.nuvio.app.features.servers.mediabrowser.Endpoint
 import com.nuvio.app.features.servers.mediabrowser.MediaBrowserProvider
@@ -13,6 +14,7 @@ internal class JellyfinProvider(
     override val id: String = "jellyfin"
     override val displayName: String = "Jellyfin"
     override val minimumVersion: String = "10.9"
+    override val webClientSharesSession: Boolean = true
 
     override fun viewsEndpoint(userId: String) = Endpoint("/UserViews", mapOf("userId" to userId))
 
@@ -22,6 +24,10 @@ internal class JellyfinProvider(
         Endpoint("/Items/${pathSegment(itemId)}", mapOf("userId" to userId))
 
     override fun resumeEndpoint(userId: String) = Endpoint("/UserItems/Resume", mapOf("userId" to userId))
+
+    // Jellyfin gives every version of a title its own item, whose ID is the media source's.
+    override fun downloadEndpoint(target: ServerPlaybackTarget) =
+        Endpoint("/Items/${pathSegment(target.mediaSourceId ?: target.item.itemId)}/Download")
 
     override fun playedEndpoint(userId: String, itemId: String) =
         Endpoint("/UserPlayedItems/${pathSegment(itemId)}", mapOf("userId" to userId))

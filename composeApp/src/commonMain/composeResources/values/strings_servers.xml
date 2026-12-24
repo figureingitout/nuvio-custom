@@ -44,6 +44,10 @@
     <string name="servers_failure_unreachable">The server is unavailable.</string>
     <string name="servers_failure_not_found">This item is no longer available on the server.</string>
     <string name="search_empty_no_sources_message">Add an addon or connect a media server to search.</string>
+    <string name="servers_download_failed">Could not download from the server.</string>
+    <string name="servers_download_forbidden">This user isn't allowed to download from the server.</string>
+    <string name="servers_open_web">Open full server</string>
+    <string name="servers_open_web_description">Music, photos, live TV and settings on %1$s.</string>
     <string name="servers_playback_failed">Could not start playback from the server.</string>
     <string name="library_server_title_unsupported">Titles from your media server can't be added to this library. Turn on Use addon metadata for the server to save them here.</string>
     <string name="library_source_servers">Servers</string>

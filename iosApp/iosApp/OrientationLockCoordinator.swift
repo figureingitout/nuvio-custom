@@ -12,6 +12,7 @@ final class OrientationLockAppDelegate: NSObject, UIApplicationDelegate, UNUserN
     ) -> Bool {
         OrientationLockCoordinator.shared.start()
         DownloadsLiveActivityManager.shared.start()
+        ServerWebPresenter.shared.start()
         UNUserNotificationCenter.current().delegate = self
         return true
     }

@@ -10,10 +10,14 @@ import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.servers.ServerCatalog
+import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.ServerLibraryRef
 import com.nuvio.app.features.servers.message
 import com.nuvio.app.features.servers.serverFailure
+import com.nuvio.app.features.settings.ServerWebClientRow
+import com.nuvio.app.features.settings.SettingsGroup
+import com.nuvio.app.features.settings.SettingsGroupDivider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -46,6 +50,7 @@ internal suspend fun loadServerShelves(): List<LibraryServerShelf> = coroutineSc
 }
 
 internal fun LazyListScope.serverLibraryContent(
+    connections: List<ServerConnection>,
     shelves: List<LibraryServerShelf>?,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String>,
@@ -54,6 +59,16 @@ internal fun LazyListScope.serverLibraryContent(
     onPosterLongClick: ((MetaPreview) -> Unit)?,
     onRetry: () -> Unit,
 ) {
+    if (connections.isNotEmpty()) {
+        item(key = "server-web-clients") {
+            SettingsGroup(isTablet = false, modifier = Modifier.padding(horizontal = 16.dp)) {
+                connections.forEachIndexed { index, connection ->
+                    if (index > 0) SettingsGroupDivider(isTablet = false)
+                    ServerWebClientRow(connection = connection, isTablet = false)
+                }
+            }
+        }
+    }
     when {
         shelves == null -> items(3) { HomeSkeletonRow(horizontalPadding = 16.dp) }
 

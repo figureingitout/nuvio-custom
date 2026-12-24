@@ -144,6 +144,10 @@ private fun MediaServerSettingsBody(
         }
 
         SettingsGroup(isTablet = isTablet) {
+            ServerWebClientRow(connection = connection, isTablet = isTablet)
+        }
+
+        SettingsGroup(isTablet = isTablet) {
             SettingsSwitchRow(
                 title = stringResource(Res.string.servers_enabled),
                 description = stringResource(Res.string.servers_enabled_description),

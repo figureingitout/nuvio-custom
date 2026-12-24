@@ -2,6 +2,7 @@ package com.nuvio.app.features.servers.mediabrowser
 
 import com.nuvio.app.features.servers.ServerCandidate
 import com.nuvio.app.features.servers.ServerCapability
+import com.nuvio.app.features.servers.ServerDownloadSource
 import com.nuvio.app.features.servers.ServerEpisode
 import com.nuvio.app.features.servers.ServerException
 import com.nuvio.app.features.servers.ServerFailure
@@ -15,6 +16,7 @@ import com.nuvio.app.features.servers.ServerPlaybackEvent
 import com.nuvio.app.features.servers.ServerPlaybackEventType
 import com.nuvio.app.features.servers.ServerPlaybackRequest
 import com.nuvio.app.features.servers.ServerPlaybackSession
+import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerPlayerCapabilities
 import com.nuvio.app.features.servers.ServerProvider
 import com.nuvio.app.features.servers.ServerSession
@@ -42,7 +44,7 @@ internal data class Endpoint(
 )
 
 internal abstract class MediaBrowserProvider(
-    authorizationHeader: String,
+    private val authorizationHeader: String,
     private val apiPath: String,
     http: HttpClient,
 ) : ServerProvider {
@@ -60,6 +62,8 @@ internal abstract class MediaBrowserProvider(
     protected abstract fun itemEndpoint(userId: String, itemId: String): Endpoint
 
     protected abstract fun resumeEndpoint(userId: String): Endpoint
+
+    protected abstract fun downloadEndpoint(target: ServerPlaybackTarget): Endpoint
 
     protected abstract fun playedEndpoint(userId: String, itemId: String): Endpoint
 
@@ -415,6 +419,31 @@ internal abstract class MediaBrowserProvider(
         )
         val info = client.json.decodeFromString(PlaybackInfoResult.serializer(), response.body)
         return playbackSession(session, request, info, client.deviceId)
+    }
+
+    override suspend fun downloadSource(session: ServerSession, target: ServerPlaybackTarget): ServerDownloadSource {
+        // Older servers leave CanDownload out; the download itself still enforces the permission.
+        if (item(session, target.item.itemId, "CanDownload").canDownload == false) {
+            throw ServerException(ServerFailure.FORBIDDEN)
+        }
+        val endpoint = downloadEndpoint(target)
+        return ServerDownloadSource(
+            url = buildUrl(session.apiRoot, endpoint.path, endpoint.query),
+            headers = mapOf(authorizationHeader to client.authorizationValue(session.token)),
+            subtitles = externalSubtitles(session, target),
+        )
+    }
+
+    private suspend fun externalSubtitles(session: ServerSession, target: ServerPlaybackTarget): List<StreamSubtitle> = try {
+        preparePlayback(
+            session,
+            ServerPlaybackRequest(target, ServerPlayerCapabilities(directPlayAll = true)),
+        ).subtitles
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        // The video is still worth downloading without its separate subtitle files.
+        emptyList()
     }
 
     internal fun playbackSession(

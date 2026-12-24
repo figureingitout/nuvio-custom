@@ -2,6 +2,7 @@ package com.nuvio.app.features.servers
 
 import com.nuvio.app.features.servers.emby.EmbyProvider
 import com.nuvio.app.features.servers.jellyfin.JellyfinProvider
+import com.nuvio.app.features.streams.StreamSubtitle
 import com.nuvio.app.features.tracking.TrackingExternalIds
 
 enum class ServerCapability {
@@ -17,6 +18,10 @@ interface ServerProvider {
     val displayName: String
     val capabilities: Set<ServerCapability>
     val minimumVersion: String
+
+    /** Whether the server's own web client can reuse the session's token instead of asking for a password. */
+    val webClientSharesSession: Boolean
+        get() = false
 
     suspend fun signIn(address: String, username: String, password: String): ServerSignIn = unsupported()
 
@@ -34,6 +39,9 @@ interface ServerProvider {
     suspend fun candidates(session: ServerSession, itemId: String): List<ServerCandidate>
 
     suspend fun preparePlayback(session: ServerSession, request: ServerPlaybackRequest): ServerPlaybackSession
+
+    /** The original file behind [target], if the server lets this user download it. */
+    suspend fun downloadSource(session: ServerSession, target: ServerPlaybackTarget): ServerDownloadSource = unsupported()
 
     suspend fun report(session: ServerSession, playback: ServerPlaybackSession, event: ServerPlaybackEvent) = Unit
 
@@ -78,6 +86,12 @@ interface ServerProvider {
         episode: Int,
     ): ServerEpisode? = unsupported()
 }
+
+data class ServerDownloadSource(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    val subtitles: List<StreamSubtitle> = emptyList(),
+)
 
 data class ServerIndexEntry(
     val itemId: String,

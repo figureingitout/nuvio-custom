@@ -50,6 +50,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Nuvio only uses the camera if you take a photo to upload to your media server or YouTube.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Nuvio connects to media servers on your local network.</string>
 	<key>NSAppTransportSecurity</key>

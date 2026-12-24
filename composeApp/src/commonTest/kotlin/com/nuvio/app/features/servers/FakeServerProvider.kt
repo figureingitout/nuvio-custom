@@ -3,6 +3,7 @@ package com.nuvio.app.features.servers
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.streams.StreamSubtitle
 import com.nuvio.app.features.tracking.TrackingExternalIds
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -10,6 +11,7 @@ import kotlinx.atomicfu.locks.synchronized
 internal class FakeServerProvider(
     private val movieCount: Int = 120,
     private val transcodes: Boolean = false,
+    override val webClientSharesSession: Boolean = false,
 ) : ServerProvider {
     override val id: String = "fake"
     override val displayName: String = "Fake"
@@ -128,6 +130,13 @@ internal class FakeServerProvider(
             playMethod = ServerPlayMethod.DIRECT_PLAY,
         )
     }
+
+    override suspend fun downloadSource(session: ServerSession, target: ServerPlaybackTarget): ServerDownloadSource =
+        ServerDownloadSource(
+            url = "https://fake.example/${target.mediaSourceId}/file",
+            headers = mapOf("Authorization" to session.token),
+            subtitles = listOf(StreamSubtitle(url = "https://fake.example/en.srt", language = "eng")),
+        )
 
     override suspend fun setPlayed(session: ServerSession, itemId: String, played: Boolean) {
         synchronized(lock) { playedChanges += itemId to played }

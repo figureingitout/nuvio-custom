@@ -1,6 +1,7 @@
 package com.nuvio.app.features.servers.emby
 
 import com.nuvio.app.core.network.createApiHttpClient
+import com.nuvio.app.features.servers.ServerPlaybackTarget
 import com.nuvio.app.features.servers.ServerTitleQuery
 import com.nuvio.app.features.servers.mediabrowser.Endpoint
 import com.nuvio.app.features.servers.mediabrowser.MediaBrowserProvider
@@ -26,6 +27,11 @@ internal class EmbyProvider(
         Endpoint("/Users/${pathSegment(userId)}/Items/${pathSegment(itemId)}")
 
     override fun resumeEndpoint(userId: String) = Endpoint("/Users/${pathSegment(userId)}/Items/Resume")
+
+    override fun downloadEndpoint(target: ServerPlaybackTarget) = Endpoint(
+        path = "/Items/${pathSegment(target.item.itemId)}/Download",
+        query = target.mediaSourceId?.let { mapOf("mediaSourceId" to it) }.orEmpty(),
+    )
 
     override fun playedEndpoint(userId: String, itemId: String) =
         Endpoint("/Users/${pathSegment(userId)}/PlayedItems/${pathSegment(itemId)}")

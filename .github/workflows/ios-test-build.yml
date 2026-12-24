@@ -68,10 +68,11 @@ jobs:
       - name: Create empty runtime properties
         run: touch local.properties
 
-      - name: Type-check the YouTube tab
+      - name: Type-check the web views
         run: |
           xcrun --sdk iphoneos swiftc -typecheck -swift-version 5 \
-            -target arm64-apple-ios16.1 iosApp/iosApp/YouTube/YouTubeTabView.swift
+            -target arm64-apple-ios16.1 iosApp/iosApp/YouTube/YouTubeTabView.swift \
+            iosApp/iosApp/ServerWeb/ServerWebPresenter.swift
 
       - name: Prepare iOS dependencies
         run: ./scripts/prepare-ios-dependencies.sh
@@ -91,10 +92,10 @@ jobs:
           trap 'kill "${monitor_pid}" 2>/dev/null || true' EXIT
           ./scripts/build-ios-ipa.sh
 
-      - name: Check the YouTube ad blocker is packaged
+      - name: Check the web view scripts are packaged
         run: |
           ipa_path="$(find build/ios-ipa -maxdepth 1 -type f -name '*.ipa' -print -quit)"
-          for file in youtube-adblock.js youtube-content-rules.json; do
+          for file in youtube-adblock.js youtube-content-rules.json server-web-signin.js; do
             unzip -l "${ipa_path}" | grep -q "Payload/Nuvio.app/${file}$" || { echo "Missing ${file}" >&2; exit 1; }
           done
 

@@ -417,6 +417,7 @@ fun LibraryScreen(
                 )
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
+                    connections = serversUiState.enabledConnections,
                     shelves = serverShelves,
                     watchedKeys = watchedUiState.watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
